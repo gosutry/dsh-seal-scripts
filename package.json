@@ -1,6 +1,6 @@
 {
   "name": "dsh-seal-scripts",
-  "version": "0.6.6",
+  "version": "0.7.0",
   "private": false,
   "type": "module",
   "main": "index.js",
@@ -9,7 +9,7 @@
     "./client": "./lib/client.js",
     "./package.json": "./package.json"
   },
-  "description": "Seal proven command chains into reusable executable tool scripts for DSH agents. DSH 代码脚本固存，留住模型成功自实现的工作流。",
+  "description": "DeepSeek Harness (DSH) plugin: seal proven command chains into reusable executable tool scripts agents can replay. DSH 代码脚本固存，留住模型成功自实现的工作流。",
   "license": "MIT",
   "files": [
     "index.js",

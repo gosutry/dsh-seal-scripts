@@ -4,6 +4,8 @@
 
 > 把跑通的 CLI 命令链，固化成带契约、可重放的工具脚本，以实际会话历史调用为原料。
 
+这是 **DeepSeek Harness（DSH）** 的一个插件：装在 DSH 的 profile 里，给它加上「把跑通的命令存成工具脚本、下一轮直接调用」的能力，同时把压缩时被换掉的会话原文拆成可检索的回顾文件。宿主项目见 [deepseek-ai/dsh](https://github.com/deepseek-ai/dsh)。
+
 [![version](https://img.shields.io/npm/v/dsh-seal-scripts?color=4a7cff)](https://www.npmjs.com/package/dsh-seal-scripts)
 [![license](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933)](https://nodejs.org)
@@ -121,19 +123,17 @@ npx dsh plugin --profile web add dsh-seal-scripts
 
 ```text
 $DSH_HOME/seal-scripts-data/toolSequence/
-    _index.json             名单：id、标题、用途、入口、参数、步骤、每文件 sha256
+    _index.json             目录：只有 id -> updatedAt（字段一律读各自清单）
     <id>/
-        toolScript.json     清单：脚本全文、docs、hashes、provenance
-        <脚本>              真正执行的文件（.sh / .js .mjs .cjs / .ps1 / .bat .cmd）
-        README.md           按清单自动生成
-        <说明>.md           只读说明（不执行）
-    _runs/                  每次执行的 stdout/stderr 全量日志
+        toolScript.json     契约：标题、用途、entry、params、flags、steps、hashes、provenance
+        <脚本>              真正执行的文件（.sh / .js .mjs .cjs / .ps1 / .bat .cmd），正文只此一份
+    _runs/                  每次执行的结果（退出码、耗时、参数）与 stdout/stderr 日志
     <id>.bak-<时间戳>/      覆盖安装 / 导入保留的旧目录
 ```
 
 #### 注入系统提示词
 
-系统提示词末尾多一段「工具组」，每条一行：`id（标题）：用途 ｜ 入口 ｜ 参数`。无条数与字数上限，purpose 全文。
+系统提示词末尾多一段「工具组」，每条一行：`id（标题）：用途 ｜ 入口 ｜ 参数 ｜ 开关`（没有开关就不印那一段）。无条数与字数上限，purpose 全文。
 
 | 档位 | 行为 | 代价 |
 |---|---|---|
@@ -146,7 +146,7 @@ $DSH_HOME/seal-scripts-data/toolSequence/
 
 | 工具 | 作用 | 关键参数 |
 |---|---|---|
-| `session_tool_create_write` | 封存一条链 | `toolScript{ id, title, purpose, entry, scripts[], docs[], params, steps, timeoutMs }`；`replace` 覆盖 |
+| `session_tool_create_write` | 封存一条链 | `toolScript{ id, title, purpose, entry, scripts[], params, flags, steps, timeoutMs }`；`replace` 覆盖 |
 | `session_tool_create_read` | 只读回读回顾原文 | `file` 或 `date`+`nth`；`mode` = outline / raw / block；`cursor`、`chars`、`line`、`span` |
 | `session_tool_call` | 按原状执行 | `toolScript`、`step`、`args`、`stdin`、`cwd`、`dryRun`、`calls`、`stopOnError`、`allowDrift`、`timeoutMs`、`maxOutputBytes` |
 
@@ -165,7 +165,8 @@ $DSH_HOME/seal-scripts-data/toolSequence/
 | `title` / `purpose` | 非空；purpose 不限字数 |
 | `entry` / `steps` | 必须是 `scripts` 里的文件；entry 缺省取第一个 |
 | `timeoutMs` | 正数即可（毫秒），运行时夹到 DSH 的 maxTimeoutMs，默认取 DSH 的 timeoutMs |
-| 说明文件 | 必须 `.md`，不许叫 `README.md`，不许重名 |
+| `params` | 只收位置参数名；以 `--`、`[` 开头或含 `|` 的一律拒绝，改放 `flags` |
+| `flags` | 只能写成 `--name`；印在清单行末尾，不占 argv 位置 |
 | 脚本正文 | 不许空；不许出现 `<!--ovr:` |
 | 同名已存在 | 无 `replace` 拒绝，回清单 sha256 前 12 位 |
 

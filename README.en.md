@@ -4,6 +4,8 @@
 
 > Seal a proven CLI chain into a tool script with a contract, replayable as written, with the session's actual call history as raw material.
 
+This is a plugin for **DeepSeek Harness (DSH)**: install it into a DSH profile and the agent gains the ability to seal a working command chain into a tool script it can replay later, plus review files split out of the history a compaction replaces. The host project is [deepseek-ai/dsh](https://github.com/deepseek-ai/dsh).
+
 [![version](https://img.shields.io/npm/v/dsh-seal-scripts?color=4a7cff)](https://www.npmjs.com/package/dsh-seal-scripts)
 [![license](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D18-339933)](https://nodejs.org)
@@ -122,19 +124,17 @@ The sealed copy is the one that ran, not a draft. Editing afterwards means resen
 
 ```text
 $DSH_HOME/seal-scripts-data/toolSequence/
-    _index.json             catalog: id, title, purpose, entry, params, steps, per-file sha256
+    _index.json             directory: id -> updatedAt only (fields live in each manifest)
     <id>/
-        toolScript.json     manifest: script text, docs, hashes, provenance
-        <script>            the executed file (.sh / .js .mjs .cjs / .ps1 / .bat .cmd)
-        README.md           generated from the manifest
-        <notes>.md          read-only notes (never executed)
-    _runs/                  full stdout/stderr per run
+        toolScript.json     contract: title, purpose, entry, params, flags, steps, hashes, provenance
+        <script>            the executed file (.sh / .js .mjs .cjs / .ps1 / .bat .cmd), the only copy of the body
+    _runs/                  per-run result (exit code, duration, args) plus stdout/stderr logs
     <id>.bak-<ts>/          kept on replace / import
 ```
 
 #### System-prompt injection
 
-A "tool group" section is appended to the system prompt, one line per tool: `id (title): purpose | entry | params`. No count or length cap; the whole purpose text is used.
+A "tool group" section is appended to the system prompt, one line per tool: `id (title): purpose | entry | params | flags` (the flags part is omitted when there are none). No count or length cap; the whole purpose text is used.
 
 | Mode | Behaviour | Cost |
 |---|---|---|
@@ -147,7 +147,7 @@ Switching modes refreshes every remembered session immediately.
 
 | Tool | Purpose | Key arguments |
 |---|---|---|
-| `session_tool_create_write` | Seal a chain | `toolScript{ id, title, purpose, entry, scripts[], docs[], params, steps, timeoutMs }`; `replace` |
+| `session_tool_create_write` | Seal a chain | `toolScript{ id, title, purpose, entry, scripts[], params, flags, steps, timeoutMs }`; `replace` |
 | `session_tool_create_read` | Read review source text | `file` or `date`+`nth`; `mode` = outline / raw / block; `cursor`, `chars`, `line`, `span` |
 | `session_tool_call` | Replay as written | `toolScript`, `step`, `args`, `stdin`, `cwd`, `dryRun`, `calls`, `stopOnError`, `allowDrift`, `timeoutMs`, `maxOutputBytes` |
 
@@ -166,7 +166,8 @@ Switching modes refreshes every remembered session immediately.
 | `title` / `purpose` | Non-empty; purpose unlimited |
 | `entry` / `steps` | Must name files in `scripts`; entry defaults to the first |
 | `timeoutMs` | Positive ms; clamped to the host maxTimeoutMs at run time |
-| Notes | Must be `.md`, not `README.md`, no duplicates |
+| `params` | Positional names only; anything starting with `--` or `[`, or containing `|`, is rejected — declare it in `flags` |
+| `flags` | `--name` form only; printed after the args in the catalog line, never counted as argv positions |
 | Body | Non-empty; must not contain `<!--ovr:` |
 | Existing name | Rejected without `replace`, returning the first 12 chars of the manifest sha256 |
 
