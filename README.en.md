@@ -82,8 +82,6 @@ npx dsh plugin --profile web add dsh-seal-scripts
 
 Reload the profile after installing.
 
-Since 0.6.3 the data directory is `seal-scripts-data` instead of `session-memory`. On the first start after upgrading, the old directory is renamed in place (atomic rename, no copy) and `_migrated.json` is written into the new one. If both directories exist, only the new one is read and the old one is left untouched; if the rename fails, the old directory keeps being used — no empty new directory is created.
-
 Requires host `@deepseek-ai/dsh` `>=0.2.2-rc.1`, `<1.0.0` (peer, optional) and Node `>=18`.
 
 A **Tool (script) manager** section appearing in settings means it loaded.
@@ -275,6 +273,8 @@ The Sessions tab lists local sessions grouped by workspace, reading persisted lo
 - Written: log (header frame + body frame), attachment store (sha256; bytes + `files/` link), workspace entry.
 - Colliding id → new id, original untouched; same workspace → branch (`parentSession`).
 - Landed → host list notified, no restart; failure rolls back only "workspace refused to attach", the attachment store is not reclaimed.
+- Attachment is verified: after writing, the workspace registry is read back to confirm the session really became a member; a silent miss is retried (up to three times) instead of being reported as success.
+- A reconcile pass runs on startup: sessions whose logs already sit in a workspace grid but that the registry does not account for are attached again, so ones that landed under "Ungrouped" find their way home.
 
 #### Delete
 

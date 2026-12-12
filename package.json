@@ -1,6 +1,6 @@
 {
   "name": "dsh-seal-scripts",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": false,
   "type": "module",
   "main": "index.js",
@@ -29,9 +29,6 @@
   },
   "engines": {
     "node": ">=18"
-  },
-  "scripts": {
-    "test": "node --test test/*.test.mjs"
   },
   "dsh": {
     "bundle": {
@@ -70,5 +67,8 @@
   "homepage": "https://github.com/gosutry/dsh-seal-scripts#readme",
   "bugs": {
     "url": "https://github.com/gosutry/dsh-seal-scripts/issues"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
   }
 }
