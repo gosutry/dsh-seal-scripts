@@ -35,7 +35,7 @@
 | 固化对象 | 落点 | 重放效果 |
 |---|---|---|
 | 命令正文 | `scripts[].content` + 每文件 sha256 | 逐字节重放；手改过跑前就拒 |
-| 参数契约 | `params`（argv 顺序）+ 个数校验 | 多传开跑前失败；少传合法 |
+| 参数契约 | `params`（argv 顺序）+ `flags`（声明过的开关）+ 个数校验 | 位置参数可少传；多出来的必须是声明过的开关 |
 | 解释器 | `run` 字段（bash / node / ps1 / cmd） | 不靠模型猜环境 |
 | 工作目录 | `cwd`：`workspace` / `toolScript` / 两者内绝对路径 | 不会忘 `cd`；越界路径拒绝 |
 | 运行边界 | `timeoutMs`、输出上限、超时转后台 | 长命令不拖死对话，日志进 `_runs/` |
@@ -53,7 +53,7 @@
 和现场敲命令的差别：
 
 - 脚本文本有 sha256 兜底，手改拒跑（`allowDrift` 放行）。
-- argv 数组不经 shell；参数多于声明个数开跑前失败。
+- argv 数组不经 shell；位置参数之外的项必须是声明过的开关，否则开跑前失败。
 - 解释器与 cwd 固定；只跑脚本目录内的文件，清单外脚本名拒绝。
 - 非零退出码直接报错，不伪装成功。
 - 工具组清单常驻系统提示词；整组 zip 可搬运，导入先预览。
@@ -146,10 +146,11 @@ $DSH_HOME/seal-scripts-data/toolSequence/
 |---|---|---|
 | `session_tool_create_write` | 封存一条链 | `toolScript{ id, title, purpose, entry, scripts[], params, flags, steps, timeoutMs }`；`replace` 覆盖 |
 | `session_tool_create_read` | 只读回读回顾原文 | `file` 或 `date`+`nth`；`mode` = outline / raw / block；`cursor`、`chars`、`line`、`span` |
-| `session_tool_call` | 按原状执行 | `toolScript`、`step`、`args`、`stdin`、`cwd`、`dryRun`、`calls`、`stopOnError`、`allowDrift`、`timeoutMs`、`maxOutputBytes` |
+| `session_tool_call` | 按原状执行 | `toolScript`、`step`、`args`、`flags`、`stdin`、`cwd`、`dryRun`、`calls`、`stopOnError`、`allowDrift`、`timeoutMs`、`maxOutputBytes` |
 
 - 不带参数：列全部工具脚本。
 - `dryRun: true`：只回显参数与 cwd，不执行。
+- `flags: ["--dry-run"]`：填工具脚本清单里声明过的开关；位置参数要先在 `args` 里传齐，插件校验后接在位置参数后面传给脚本。
 - `calls: []`：按序全跑，不限条数，逐条报退出码、耗时、日志。
 
 #### 封存时的校验
@@ -175,13 +176,13 @@ $DSH_HOME/seal-scripts-data/toolSequence/
 | 项 | 值 |
 |---|---|
 | 解释器 | bash；node 用 `process.execPath`；ps1 用 Windows powershell（非 Windows 用 `pwsh`）；cmd 用 `%ComSpec% /d /c`（非 Windows 退化成 `sh`） |
-| argv | 解释器参数 + 脚本绝对路径 + args，数组传递，不经 shell |
+| argv | 解释器参数 + 脚本绝对路径 + args + flags，数组传递，不经 shell |
 | cwd | `workspace`、`toolScript`，或两者之内的绝对路径 |
 | 环境变量 | 继承 `process.env`，另加 `TOOL_NAME`、`TOOL_SCRIPT`、`TOOL_ROOT`、`DSH_HOME` |
 | 超时 | 跟随 DSH 终端设置（默认 120 s，上限 maxTimeoutMs）；到点转后台继续跑，回 pid 与日志路径；显式停机 SIGTERM → 2 s → SIGKILL；POSIX 杀进程组，Windows `taskkill /T /F` |
 | 输出 | 默认 DSH maxOutputBytes；每次执行写 `_runs/`，回返回值带文件路径 |
 | 返回值 | `{ exitCode, signal, timedOut, background, pid, logFile, stdout, stderr, truncated, spill }` |
-| 参数个数 | 多于 `params` 声明的数量 → 开跑前失败；少传合法 |
+| 参数个数 | 位置参数可少传；超出位置参数的项（`args` 尾部或 `flags`）必须是声明过的开关，否则开跑前失败；带 `flags` 时位置参数要先传齐 |
 | 漂移 | 跑前比对 sha256，不一致拒绝；`allowDrift: true` 放行并标 `drift` |
 | 越界 | 只跑脚本目录内的文件；清单外的脚本名拒绝 |
 

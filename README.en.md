@@ -35,7 +35,7 @@ The binary sits on the machine, but **how to call it is composed by the model ev
 | Sealed | Where it lives | Effect on replay |
 |---|---|---|
 | Command text | `scripts[].content` + per-file sha256 | Byte-for-byte replay; hand edits rejected before running |
-| Argument contract | `params` (argv order) + arity check | Extra arguments fail before running; fewer are allowed |
+| Argument contract | `params` (argv order) + `flags` (declared switches) + arity check | Positional args may be fewer; anything extra must be a declared switch |
 | Interpreter | `run` (bash / node / ps1 / cmd) | No environment guessing |
 | Working directory | `cwd`: `workspace` / `toolScript` / inside either | No forgotten `cd`; paths outside are rejected |
 | Runtime bounds | `timeoutMs`, output cap, timeout to background | Long jobs do not stall the chat; logs in `_runs/` |
@@ -54,7 +54,7 @@ Four steps:
 How it differs from typing the command:
 
 - Script text is checked by sha256; hand edits are rejected (`allowDrift` overrides).
-- argv array, never a shell; more args than `params` declares fails before running.
+- argv array, never a shell; anything past the positional args must be a declared switch or it fails before running.
 - Interpreter and cwd are fixed; only files inside the tool directory run, unknown script names rejected.
 - A non-zero exit code fails the tool call; no fake success.
 - The tool list stays in the system prompt; the whole set travels as a zip with an import preview.
@@ -147,10 +147,11 @@ Switching modes refreshes every remembered session immediately.
 |---|---|---|
 | `session_tool_create_write` | Seal a chain | `toolScript{ id, title, purpose, entry, scripts[], params, flags, steps, timeoutMs }`; `replace` |
 | `session_tool_create_read` | Read review source text | `file` or `date`+`nth`; `mode` = outline / raw / block; `cursor`, `chars`, `line`, `span` |
-| `session_tool_call` | Replay as written | `toolScript`, `step`, `args`, `stdin`, `cwd`, `dryRun`, `calls`, `stopOnError`, `allowDrift`, `timeoutMs`, `maxOutputBytes` |
+| `session_tool_call` | Replay as written | `toolScript`, `step`, `args`, `flags`, `stdin`, `cwd`, `dryRun`, `calls`, `stopOnError`, `allowDrift`, `timeoutMs`, `maxOutputBytes` |
 
 - No arguments: list all tool scripts.
 - `dryRun: true`: echo argv and cwd only.
+- `flags: ["--dry-run"]`: switches declared by the toolScript; pass all positional args in `args` first; checked and appended after the positional args.
 - `calls: []`: run in order, unlimited entries, per-entry exit code, duration and log.
 
 #### Seal-time validation
@@ -176,13 +177,13 @@ Switching modes refreshes every remembered session immediately.
 | Item | Value |
 |---|---|
 | Interpreter | bash; node via `process.execPath`; ps1 via Windows PowerShell (else `pwsh`); cmd via `%ComSpec% /d /c` (else `sh`) |
-| argv | Interpreter flags + absolute script path + args, array form, never a shell |
+| argv | Interpreter flags + absolute script path + args + flags, array form, never a shell |
 | cwd | `workspace`, `toolScript`, or an absolute path inside either |
 | Env | Inherits `process.env` plus `TOOL_NAME`, `TOOL_SCRIPT`, `TOOL_ROOT`, `DSH_HOME` |
 | Timeout | Follows the DSH terminal settings (120 s default, maxTimeoutMs cap); on expiry the run moves to the background with pid and log path; stop = SIGTERM then SIGKILL after 2 s; process group on POSIX, `taskkill /T /F` on Windows |
 | Output | DSH maxOutputBytes by default; every run is written to `_runs/` and the result carries the path |
 | Return | `{ exitCode, signal, timedOut, background, pid, logFile, stdout, stderr, truncated, spill }` |
-| Arity | More args than `params` fails before running; fewer is allowed |
+| Arity | Positional args may be fewer; anything past them (`args` tail or `flags`) must be a declared switch or it fails before running; `flags` requires all positional args first |
 | Drift | sha256 compared before running; mismatch rejected unless `allowDrift: true` (marked `drift`) |
 | Scope | Only files inside the tool directory; unknown script names rejected |
 
